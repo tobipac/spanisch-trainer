@@ -5,7 +5,14 @@ import { clearErrors, readErrors, type ErrorEntry } from '../app/errorLog.ts';
 import { shareOrDownload, storageStatus, type StorageStatus } from '../app/platform.ts';
 import { availableVoices, onVoicesChanged, speak } from '../audio/speech.ts';
 import { RemindersSection } from '../components/RemindersSection.tsx';
-import { chooseVoice, spanishVoices } from '../audio/voices.ts';
+import {
+  betterVoiceAvailable,
+  chooseVoice,
+  hasHighQualitySpainVoice,
+  QUALITY_LABELS,
+  spanishVoices,
+  voiceQuality,
+} from '../audio/voices.ts';
 import { NEW_PER_DAY_MAX, NEW_PER_DAY_MIN, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../config/learning.ts';
 import { DERIVED_LICENSE_NOTE, SOURCES } from '../config/sources.ts';
 import { backupFileName, exportBackup, importBackup, parseBackup, type BackupFile, type BackupSummary } from '../db/backup.ts';
@@ -83,6 +90,7 @@ export function SettingsScreen({ onShowOnboarding }: Props) {
   };
 
   const activeVoice = chooseVoice(voices, settings.voiceURI);
+  const betterVoice = betterVoiceAvailable(voices, activeVoice);
 
   // --- Backup: in zwei Schritten, damit „Teilen“ direkt aus einem Tap kommt (iOS-Vorgabe) ---
   const prepareBackup = async () => {
@@ -177,11 +185,23 @@ export function SettingsScreen({ onShowOnboarding }: Props) {
             >
               {voices.map((v) => (
                 <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name} ({v.lang})
+                  {v.name} ({v.lang}) · {QUALITY_LABELS[voiceQuality(v)]}
                 </option>
               ))}
             </select>
           </label>
+        )}
+        {betterVoice && (
+          <button type="button" className={btnSecondary} onClick={() => update({ voiceURI: betterVoice.voiceURI })}>
+            Bessere Stimme verwenden: {betterVoice.name}
+          </button>
+        )}
+        {voices.length > 0 && !hasHighQualitySpainVoice(voices) && (
+          <p className="text-xs text-neutral-500">
+            Natürlicher klingt eine Premium- oder Erweitert-Stimme für Spanisch (Spanien), z. B. Mónica. Einmal laden (ca.
+            100–400 MB, im WLAN): iOS-Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Spanisch →
+            Spanisch (Spanien). Danach die App ganz schließen und neu öffnen.
+          </p>
         )}
         <label className="flex flex-col gap-1.5">
           <span className="flex justify-between">

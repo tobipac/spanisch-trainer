@@ -136,10 +136,12 @@ interface Settings { newPerDay: number; autoPlayAudio: boolean; voiceURI?: strin
 ## 6. Audio (V1: Stimme des Handys)
 - `speechSynthesis`, Stimmenwahl nach Priorität:
   1. gespeicherte Stimme aus den Einstellungen
-  2. es-ES, keine „compact“-Variante
-  3. es-ES
-  4. es-MX
-  5. es-*
+  2. es-ES in bester Qualität: Premium → Erweitert → Standard → Kompakt (Nutzerwunsch 29.11.2026)
+  3. es-MX (ebenso nach Qualität)
+  4. es-*
+  - Spaßstimmen (Eddy, Grandma …) nur, wenn sonst keine spanische Stimme da ist.
+  - Einstellungen zeigen die Qualität je Stimme, bieten „Bessere Stimme verwenden“ an und erklären,
+    wie man eine Premium-/Erweitert-Stimme lädt.
 - Stimmen erst nach dem Ereignis `voiceschanged` auslesen (iOS lädt sie verzögert).
 - iOS gibt Audio erst nach einer Nutzerberührung frei: der Tap auf „Lernen starten“ entsperrt es.
 - Fehlt eine spanische Stimme: Hinweis in den Einstellungen. Die App bleibt ohne Audio voll nutzbar.
