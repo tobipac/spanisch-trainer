@@ -11,7 +11,7 @@ _Version 2 · 260924 · Änderungen gegenüber Version 1: Abschnitte 3, 5, 7, 8,
 ## 2. Rahmen
 - Ein Nutzer, iPhone, installierte PWA, muss vollständig offline funktionieren.
 - Keine Accounts, kein Server, keine Synchronisation.
-- **Nicht in V1:** Push-Erinnerungen, Sync, Tippmodus, Grammatik, vorab aufgenommenes Audio, andere Sprachvarianten.
+- **Nicht in V1:** Sync, Tippmodus, Grammatik, andere Sprachvarianten. (Push-Erinnerungen und vorab gesprochenes Audio kamen später hinzu, siehe Abschnitte 6 und 14.)
 
 ## 3. Datenmodell
 
@@ -133,7 +133,11 @@ interface Settings { newPerDay: number; autoPlayAudio: boolean; voiceURI?: strin
   - Leipzig Corpora Collection (Universität Leipzig), Spanisch: Nachrichten 2022 und Wikipedia 2021, Lizenz CC-BY 4.0
   - Die daraus abgeleitete Rangliste steht unter CC-BY-SA 4.0
 
-## 6. Audio (V1: Stimme des Handys)
+## 6. Audio
+- **Vorab gesprochene Clips (Nutzerentscheidung 29.11.2026):** Piper, Stimme `es_ES-davefx-medium` (CC0), langsames Tempo (length_scale 1,55), MP3 32 kbit/s. Je Text ein Clip `public/audio/<FNV-1a-Hash>.mp3`, Liste in `src/data/audio.json`; erzeugt mit `scripts/build-audio.py` (Wort mit/ohne Artikel, Beispielsatz, „Häufig gehört“-Formen, Hörprobe). Neue oder geänderte Texte: Skript erneut ausführen.
+- Clips werden beim ersten Abspielen auf dem Gerät gespeichert (danach offline); der Regler „Sprechtempo“ ändert die Abspielgeschwindigkeit. Fehlt ein Clip oder lädt er nicht: Stimme des Handys (unten) als Ersatz.
+
+### Ersatz: Stimme des Handys
 - `speechSynthesis`, Stimmenwahl nach Priorität:
   1. gespeicherte Stimme aus den Einstellungen
   2. es-ES in bester Qualität: Premium → Erweitert → Standard → Kompakt (Nutzerwunsch 29.11.2026)

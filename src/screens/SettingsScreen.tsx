@@ -4,6 +4,7 @@ import { now } from '../app/clock.ts';
 import { clearErrors, readErrors, type ErrorEntry } from '../app/errorLog.ts';
 import { shareOrDownload, storageStatus, type StorageStatus } from '../app/platform.ts';
 import { availableVoices, onVoicesChanged, speak } from '../audio/speech.ts';
+import { PROBE_TEXT } from '../config/audio.ts';
 import { RemindersSection } from '../components/RemindersSection.tsx';
 import {
   betterVoiceAvailable,
@@ -170,14 +171,18 @@ export function SettingsScreen({ onShowOnboarding }: Props) {
       </Section>
 
       <Section title="Audio">
+        <p className="text-sm">
+          Wörter und Sätze sind vorab gesprochen (Stimme „davefx“, Spanien). Die Stimme des iPhones springt nur ein, wenn
+          ein Clip fehlt oder offline noch nicht geladen ist.
+        </p>
         {voices.length === 0 ? (
-          <p className="text-sm">
-            Keine spanische Stimme gefunden. Die App funktioniert auch ohne Audio. Stimme laden: iOS-Einstellungen →
+          <p className="text-xs text-neutral-500">
+            Keine spanische iPhone-Stimme gefunden – ohne Clip bleibt es dann still. Stimme laden: iOS-Einstellungen →
             Bedienungshilfen → Gesprochene Inhalte → Stimmen → Spanisch (Spanien).
           </p>
         ) : (
           <label className="flex flex-col gap-1.5">
-            <span>Stimme</span>
+            <span>Ersatzstimme (iPhone)</span>
             <select
               className="min-h-11 rounded-xl bg-white px-3 dark:bg-neutral-800"
               value={activeVoice?.voiceURI ?? ''}
@@ -218,7 +223,7 @@ export function SettingsScreen({ onShowOnboarding }: Props) {
             className="h-11 accent-accent"
           />
         </label>
-        <button type="button" className={btnSecondary} onClick={() => speak('Hola, ¿qué tal? Vamos a aprender español.', { rate: settings.speechRate, voiceURI: settings.voiceURI })}>
+        <button type="button" className={btnSecondary} onClick={() => speak(PROBE_TEXT, { rate: settings.speechRate, voiceURI: settings.voiceURI })}>
           ▶︎ Probe abspielen
         </button>
         <label className="flex min-h-11 items-center justify-between">

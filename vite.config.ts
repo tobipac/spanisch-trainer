@@ -32,6 +32,18 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // Push-Nachrichten anzeigen und beim Antippen die App öffnen (public/push-sw.js)
         importScripts: ['push-sw.js'],
+        // Audio-Clips nicht vorab (≈ 40 MB), sondern beim ersten Abspielen speichern – danach offline
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/audio/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'audio-clips',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 6000 },
+            },
+          },
+        ],
       },
     }),
   ],

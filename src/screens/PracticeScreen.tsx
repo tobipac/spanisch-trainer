@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { now as clockNow } from '../app/clock.ts';
 import { logError } from '../app/errorLog.ts';
-import { speak } from '../audio/speech.ts';
+import { prefetchClips, speak } from '../audio/speech.ts';
 import { Flashcard } from '../components/Flashcard.tsx';
 import { WORD_BY_ID } from '../data/words.ts';
 import { db } from '../db/database.ts';
@@ -64,6 +64,14 @@ export function PracticeScreen({ onExit }: Props) {
     },
     [state, revealed],
   );
+
+  const current = state ? currentPractice(state) : null;
+  const currentWord = current ? WORD_BY_ID.get(current.wordId) : undefined;
+  useEffect(() => {
+    if (currentWord) {
+      prefetchClips([currentWord.article ? `${currentWord.article} ${currentWord.es}` : currentWord.es, currentWord.es, currentWord.exampleEs]);
+    }
+  }, [currentWord]);
 
   if (!state) return <div className="h-full" />;
 
