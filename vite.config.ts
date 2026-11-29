@@ -27,7 +27,11 @@ export default defineConfig({
       workbox: {
         globPatterns: precacheGlobPatterns,
         navigateFallback: 'index.html',
+        // Schnittstellen des Servers nie aus dem Cache beantworten
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
+        // Push-Nachrichten anzeigen und beim Antippen die App öffnen (public/push-sw.js)
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

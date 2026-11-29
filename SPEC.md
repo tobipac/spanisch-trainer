@@ -270,3 +270,12 @@ Nach jeder Etappe: Build und Tests grün, Commit, Bericht, dann auf Abnahme wart
 
 ## 13. Vorgemerkt (nicht umgesetzt)
 - **FSRS-Optimierung:** Ab ca. 1.000 Bewertungen die FSRS-Parameter aus den eigenen Review-Logs optimieren (statt Standardparameter). Vorgemerkt am 29.09.2026.
+
+## 14. Erinnerungen (Web Push)
+Nutzerentscheidung 29.11.2026, einzige Ausnahme von „kein Backend“.
+- **Einstellungen → Erinnerungen:** an/aus, morgens (Standard 07:15) und abends (Standard 20:00), jede Uhrzeit einzeln abschaltbar, Test-Erinnerung. Nur in der installierten App (iOS ab 16.4).
+- **Morgens:** freundliche Erinnerung zur gewählten Uhrzeit, außer das Tagesziel ist schon erreicht.
+- **Abends:** nur, wenn das Tagesziel des Lerntags (Wechsel 04:00) noch fehlt – damit der Streak hält.
+- **Texte:** kurz, freundlich, mit Augenzwinkern (angelehnt an Duolingo), zufällig gewählt, ab 2 Tagen Streak oft mit Streak-Länge (`api/_lib/messages.ts`).
+- **Technik:** Vercel-Funktionen `api/push/{subscribe,unsubscribe,status,test,tick}`; Speicher Upstash Redis (REST); `tick` alle 5 min durch cron-job.org (geschützt durch `CRON_SECRET`), verschickt höchstens 60 min nach der Uhrzeit, einmal pro Tag und Art; abbestellte Geräte werden gelöscht.
+- **Datenschutz:** Zum Server gehen nur Push-Adresse des Geräts, Uhrzeiten, Zeitzone, Lerntag des erreichten Tagesziels und Streak-Länge. Wörter und Lernstand bleiben am Gerät.

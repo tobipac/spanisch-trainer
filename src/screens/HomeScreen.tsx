@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { now } from '../app/clock.ts';
 import { logError } from '../app/errorLog.ts';
+import { reportStatus } from '../app/push.ts';
 import { unlockAudio } from '../audio/speech.ts';
 import { DayRing } from '../components/DayRing.tsx';
 import { APP_NAME } from '../config/app.ts';
@@ -47,6 +48,7 @@ interface HomeState {
   stableWords: number;
   /** schwache Wörter für die Extra-Übung */
   weakWords: number;
+  remindersEnabled: boolean;
 }
 
 const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -76,6 +78,7 @@ async function loadHome(): Promise<HomeState> {
     reverseHint: reverseQueueHint(counts.reverseQueued, settings),
     backupHint: backupDue(settings.lastBackupAt, firstDay, day.day, t, BACKUP_REMINDER_DAYS),
     stableWords: stableWordCount(cards),
+    remindersEnabled: settings.remindersEnabled,
     weakWords: weakWordIds(logs, t).filter((id) => WORD_REFS.some((w) => w.id === id)).length,
   };
 }
@@ -103,6 +106,8 @@ export function HomeScreen({ onStart, onPractice }: Props) {
       .then((s) => {
         setState(s);
         setFailed(false);
+        // Erinnerungs-Server: heute geschafft? → keine Abend-Erinnerung. Still, ohne Fehleranzeige.
+        if (s.remindersEnabled) void reportStatus({ goalDay: s.day.goalReached ? s.day.day : undefined, streak: s.streak.streak });
       })
       .catch((e: unknown) => {
         logError(e, 'Heute laden');

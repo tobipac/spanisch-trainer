@@ -103,4 +103,9 @@ export interface Settings {
   speechRate: number;
   lastBackupAt?: number;
   onboardingDone: boolean;
+  /** Erinnerungen per Push an (Gerät beim Server angemeldet) */
+  remindersEnabled: boolean;
+  /** HH:MM oder '' = aus */
+  reminderMorning: string;
+  reminderEvening: string;
 }

@@ -20,6 +20,7 @@ Persönlicher Vokabeltrainer für Spanisch (Spanien, es-ES) als Progressive Web 
 
 Hosting: privates GitHub-Repo → Vercel (automatischer Deploy bei Push auf `main`).
 Kein Backend, keine Accounts, keine externen Netzwerkaufrufe zur Laufzeit. Alle Lerndaten bleiben lokal am Gerät.
+**Einzige Ausnahme (Nutzerentscheidung 29.11.2026): Erinnerungen per Web Push** – kleine Vercel-Funktionen unter `api/push/`, Upstash Redis, Taktgeber cron-job.org, Paket `web-push`. Zum Server gehen nur Push-Adresse, Uhrzeiten, Zeitzone, Lerntag des Tagesziels und Streak-Länge (SPEC.md Abschnitt 14).
 
 ## Befehle
 ```

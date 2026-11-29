@@ -1,5 +1,6 @@
 // Schreibt die Ergebnisse der Lernlogik atomar in IndexedDB. Keine eigene Lernlogik hier.
 import { DEFAULT_SPEECH_RATE, NEW_PER_DAY_DEFAULT } from '../config/learning.ts';
+import { REMINDER_EVENING_DEFAULT, REMINDER_MORNING_DEFAULT } from '../config/reminders.ts';
 import { learningDayOf } from '../domain/learningDay.ts';
 import {
   applyRating,
@@ -18,6 +19,9 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPlayAudio: true,
   speechRate: DEFAULT_SPEECH_RATE,
   onboardingDone: false,
+  remindersEnabled: false,
+  reminderMorning: REMINDER_MORNING_DEFAULT,
+  reminderEvening: REMINDER_EVENING_DEFAULT,
 };
 
 export async function loadSettings(db: TrainerDB): Promise<Settings> {

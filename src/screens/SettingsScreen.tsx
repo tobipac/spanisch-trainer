@@ -4,12 +4,15 @@ import { now } from '../app/clock.ts';
 import { clearErrors, readErrors, type ErrorEntry } from '../app/errorLog.ts';
 import { shareOrDownload, storageStatus, type StorageStatus } from '../app/platform.ts';
 import { availableVoices, onVoicesChanged, speak } from '../audio/speech.ts';
+import { RemindersSection } from '../components/RemindersSection.tsx';
 import { chooseVoice, spanishVoices } from '../audio/voices.ts';
 import { NEW_PER_DAY_MAX, NEW_PER_DAY_MIN, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../config/learning.ts';
 import { DERIVED_LICENSE_NOTE, SOURCES } from '../config/sources.ts';
 import { backupFileName, exportBackup, importBackup, parseBackup, type BackupFile, type BackupSummary } from '../db/backup.ts';
 import { db } from '../db/database.ts';
-import { loadSettings, saveSettings } from '../db/repository.ts';
+import { getOrCreateDay, loadSettings, saveSettings } from '../db/repository.ts';
+import { WORD_REFS } from '../data/words.ts';
+import { computeStreak } from '../domain/gamification.ts';
 import type { Settings } from '../domain/types.ts';
 
 interface Props {
@@ -71,6 +74,13 @@ export function SettingsScreen({ onShowOnboarding }: Props) {
   };
 
   if (!settings) return <div className="h-full" />;
+
+  /** Tagesziel heute und Streak – fürs erste Melden an den Erinnerungs-Server. */
+  const reminderStatus = async () => {
+    const day = await getOrCreateDay(db, now(), WORD_REFS);
+    const streak = computeStreak(await db.days.toArray(), day.day).streak;
+    return { goalDay: day.goalReached ? day.day : undefined, streak };
+  };
 
   const activeVoice = chooseVoice(voices, settings.voiceURI);
 
@@ -145,6 +155,10 @@ export function SettingsScreen({ onShowOnboarding }: Props) {
         <p className="text-xs text-neutral-500">
           Auch das Tageslimit für neue Umkehrkarten. Bei vielen fälligen Wiederholungen wird es automatisch gedrosselt.
         </p>
+      </Section>
+
+      <Section title="Erinnerungen">
+        <RemindersSection settings={settings} update={update} status={reminderStatus} />
       </Section>
 
       <Section title="Audio">

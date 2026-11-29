@@ -2,6 +2,7 @@ import { AnimatePresence } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { now as clockNow } from '../app/clock.ts';
 import { logError } from '../app/errorLog.ts';
+import { reportStatus } from '../app/push.ts';
 import { speak } from '../audio/speech.ts';
 import { Flashcard } from '../components/Flashcard.tsx';
 import { ProgressBar } from '../components/ProgressBar.tsx';
@@ -69,7 +70,10 @@ export function LearnScreen({ onExit }: Props) {
     setFinished(next === null);
     if (next === null) {
       setLater(laterLearning(input));
-      setStreak(computeStreak(await db.days.toArray(), d.day).streak);
+      const streak = computeStreak(await db.days.toArray(), d.day).streak;
+      setStreak(streak);
+      // Erinnerungs-Server: Tagesziel erreicht → keine Abend-Erinnerung (still, nur wenn Erinnerungen an)
+      if (s.remindersEnabled && d.goalReached) void reportStatus({ goalDay: d.day, streak });
     }
   }, []);
 
