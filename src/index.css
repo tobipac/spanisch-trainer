@@ -17,12 +17,13 @@ body,
 }
 
 /* iOS (installierte App mit transparenter Statusleiste): 100 % ist dort teils kürzer als der Bildschirm,
-   sodass unten ein leerer Streifen bleibt. 100dvh ist die tatsächlich sichtbare Höhe. */
+   sodass unten ein leerer Streifen bleibt. --app-height misst src/app/viewport.ts per Script
+   (iOS meldet 100dvh beim Kaltstart teils zu kurz); 100dvh ist der Rückfall. */
 @supports (height: 100dvh) {
   html,
   body,
   #root {
-    height: 100dvh;
+    height: var(--app-height, 100dvh);
   }
 }
 

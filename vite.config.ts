@@ -10,8 +10,9 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 export default defineConfig({
   define: {
+    // Kein Build-Datum im Code: sonst wäre jeder Deploy (auch nur Doku) eine „neue Version“
+    // und die App zeigte „Update verfügbar“, obwohl sich nichts geändert hat.
     __APP_VERSION__: JSON.stringify(pkg.version),
-    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
   plugins: [
     react(),

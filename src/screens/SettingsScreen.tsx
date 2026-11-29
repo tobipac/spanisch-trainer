@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { buildId } from '../app/buildInfo.ts';
 import { now } from '../app/clock.ts';
 import { clearErrors, readErrors, type ErrorEntry } from '../app/errorLog.ts';
 import { shareOrDownload, storageStatus, type StorageStatus } from '../app/platform.ts';
@@ -242,7 +243,7 @@ export function SettingsScreen({ onShowOnboarding }: Props) {
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-neutral-500">App-Version</dt>
           <dd>
-            {__APP_VERSION__} ({__BUILD_DATE__})
+            {__APP_VERSION__} · Build {buildId()}
           </dd>
           <dt className="text-neutral-500">Gelernte Wörter</dt>
           <dd>{info?.words ?? '–'}</dd>
