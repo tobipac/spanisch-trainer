@@ -1,50 +1,143 @@
-import { useRef } from 'react';
-import { hapticTick } from '../app/haptics.ts';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import { INDEX_LETTERS, letterAtPosition } from '../domain/lexicon.ts';
 
 interface Props {
+  /** Buchstaben, zu denen es Wörter gibt (die übrigen werden blasser gezeigt) */
+  available: readonly string[];
+  /** aktueller Abschnitt der Liste (beim normalen Scrollen) */
+  active: string | undefined;
   /** springt zum Abschnitt dieses Buchstabens */
   onLetter: (letter: string) => void;
 }
 
-/**
- * Buchstabenleiste rechts wie in der Kontakte-App: antippen oder mit dem Finger darüberziehen,
- * bei jedem neuen Buchstaben ein kurzer haptischer Tick.
- */
-export function AlphabetIndex({ onLetter }: Props) {
-  const bar = useRef<HTMLDivElement>(null);
-  const last = useRef<string | null>(null);
+/** Lupe ausblenden, so lange nach dem Loslassen (ms) */
+const BUBBLE_HIDE_DELAY_MS = 350;
 
+/**
+ * Buchstabenleiste rechts wie in der Kontakte-App: antippen oder darüberziehen springt sofort; der
+ * aktive Buchstabe ist größer und in Akzentfarbe, links daneben erscheint eine Lupe mit dem Buchstaben.
+ * Der Tippbereich ist breiter als die sichtbare Leiste. Bedienbar per Touch, Maus und Tastatur.
+ */
+export function AlphabetIndex({ available, active, onLetter }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  const column = useRef<HTMLDivElement>(null);
+  const [scrub, setScrub] = useState<{ letter: string; y: number } | null>(null);
+  const [bubble, setBubble] = useState<{ letter: string; y: number } | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const scrubbing = useRef(false);
+  const lastLetter = useRef<string | null>(null);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
+
+  /** Buchstabe unter dem Finger; y für die Lupe relativ zur Leiste, so begrenzt, dass sie sichtbar bleibt */
   const pick = (clientY: number) => {
-    const rect = bar.current?.getBoundingClientRect();
-    if (!rect) return;
-    const letter = letterAtPosition(clientY - rect.top, rect.height);
-    if (letter === last.current) return;
-    last.current = letter;
-    hapticTick();
-    onLetter(letter);
+    const col = column.current?.getBoundingClientRect();
+    const box = root.current?.getBoundingClientRect();
+    if (!col || !box) return;
+    const letter = letterAtPosition(clientY - col.top, col.height);
+    const y = Math.min(box.height - 32, Math.max(32, clientY - box.top));
+    clearTimeout(hideTimer.current);
+    if (letter !== lastLetter.current) {
+      lastLetter.current = letter;
+      onLetter(letter); // Liste springt sofort, ohne Animation
+    }
+    setScrub({ letter, y });
+    setBubble({ letter, y });
   };
+
+  const release = () => {
+    scrubbing.current = false;
+    lastLetter.current = null;
+    setScrub(null);
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setBubble(null), BUBBLE_HIDE_DELAY_MS);
+  };
+
+  /** Tastatur: Pfeile springen zum vorigen/nächsten Buchstaben, Pos1/Ende zum ersten/letzten */
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const current = INDEX_LETTERS.indexOf((active ?? 'A') as (typeof INDEX_LETTERS)[number]);
+    const next =
+      e.key === 'ArrowDown' ? current + 1 : e.key === 'ArrowUp' ? current - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? INDEX_LETTERS.length - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    const letter = INDEX_LETTERS[Math.min(INDEX_LETTERS.length - 1, Math.max(0, next))]!;
+    onLetter(letter);
+    const span = column.current?.children[INDEX_LETTERS.indexOf(letter)]?.getBoundingClientRect();
+    const box = root.current?.getBoundingClientRect();
+    if (span && box) {
+      setBubble({ letter, y: span.top + span.height / 2 - box.top });
+      clearTimeout(hideTimer.current);
+      hideTimer.current = setTimeout(() => setBubble(null), BUBBLE_HIDE_DELAY_MS * 2);
+    }
+  };
+
+  const shown = scrub?.letter ?? active;
 
   return (
     <div
-      ref={bar}
+      ref={root}
       role="navigation"
       aria-label="Zum Buchstaben springen"
-      className="absolute inset-y-1 right-0 z-20 flex w-7 touch-none select-none flex-col items-center justify-between py-1 text-[11px] font-semibold text-accent-ink"
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      // Tippbereich (44 px) reicht über die sichtbare Leiste hinaus in den Seitenrand
+      className="absolute inset-y-0 -right-3 z-20 flex w-11 touch-none select-none items-center justify-end outline-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
       onPointerDown={(e) => {
+        e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        last.current = null;
+        scrubbing.current = true;
+        lastLetter.current = null;
         pick(e.clientY);
       }}
-      onPointerMove={(e) => e.buttons > 0 && pick(e.clientY)}
-      onPointerUp={() => (last.current = null)}
-      onPointerCancel={() => (last.current = null)}
+      onPointerMove={(e) => scrubbing.current && pick(e.clientY)}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={() => scrubbing.current && release()}
     >
-      {INDEX_LETTERS.map((l) => (
-        <span key={l} className="leading-none">
-          {l}
-        </span>
-      ))}
+      <div
+        ref={column}
+        className={`mr-3 flex w-5 flex-col items-center rounded-full py-1.5 transition-colors duration-150 ${
+          scrub ? 'bg-neutral-500/20' : 'bg-transparent'
+        }`}
+      >
+        {INDEX_LETTERS.map((l) => (
+          <span
+            key={l}
+            aria-hidden="true"
+            className={`text-[11px] leading-[1.2] font-semibold transition-transform duration-100 ${
+              l === shown
+                ? 'scale-[1.18] text-accent-ink'
+                : available.includes(l)
+                  ? 'text-neutral-500 dark:text-neutral-400'
+                  : 'text-neutral-500/40 dark:text-neutral-400/35'
+            }`}
+          >
+            {l}
+          </span>
+        ))}
+      </div>
+
+      <AnimatePresence>
+        {bubble && (
+          <motion.div
+            key="bubble"
+            aria-live="polite"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.82 }}
+            animate={{ opacity: 1, scale: 1, top: bubble.y - 32 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: 'spring', stiffness: 520, damping: 34, mass: 0.6, top: { duration: 0 } }
+            }
+            className="pointer-events-none absolute right-14 flex size-16 items-center justify-center rounded-full bg-white/75 text-2xl font-bold text-accent-ink shadow-[0_4px_16px_rgb(0_0_0/0.18)] backdrop-blur-md dark:bg-neutral-800/75"
+          >
+            {bubble.letter}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

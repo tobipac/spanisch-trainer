@@ -27,7 +27,7 @@ function WordRow({ word, viaForm, onSelect }: { word: Word; viaForm?: string; on
     <button
       type="button"
       onClick={() => onSelect(word)}
-      className="flex min-h-12 w-full items-center justify-between gap-3 py-2.5 pl-4 pr-9 text-left active:bg-neutral-200 dark:active:bg-neutral-800"
+      className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left active:bg-neutral-200 dark:active:bg-neutral-800"
     >
       <span className="min-w-0">
         <strong>{withArticle(word)}</strong>
@@ -52,6 +52,10 @@ export function LexiconScreen() {
   /** Scrollstand der Liste, damit „Zurück“ aus der Detailansicht an derselben Stelle landet */
   const savedScroll = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
+  /** Abschnitt, der gerade oben in der Liste steht (für die Hervorhebung in der Leiste) */
+  const [activeLetter, setActiveLetter] = useState<string | undefined>(sections[0]?.letter);
+  const scrollFrame = useRef(0);
+  const sectionLetters = useMemo(() => sections.map((x) => x.letter), [sections]);
 
   useEffect(() => {
     void loadSettings(db).then(setSettings);
@@ -65,13 +69,28 @@ export function LexiconScreen() {
     if (!selected && listRef.current) listRef.current.scrollTop = savedScroll.current;
   }, [selected, query]);
 
+  /** Beim normalen Scrollen den aktiven Buchstaben mitführen (einmal pro Frame). */
+  const onListScroll = () => {
+    cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = requestAnimationFrame(() => {
+      const top = listRef.current?.scrollTop ?? 0;
+      let current = sectionLetters[0];
+      for (const l of sectionLetters) {
+        const el = sectionRefs.current.get(l);
+        if (el && el.offsetTop <= top + 1) current = l;
+        else if (el) break;
+      }
+      setActiveLetter(current);
+    });
+  };
+
   const select = (w: Word) => {
     savedScroll.current = listRef.current?.scrollTop ?? 0;
     setSelected(w);
   };
 
   const jumpTo = (letter: string) => {
-    const target = sectionForLetter(letter, sections.map((x) => x.letter));
+    const target = sectionForLetter(letter, sectionLetters);
     const el = target ? sectionRefs.current.get(target) : undefined;
     if (el && listRef.current) listRef.current.scrollTop = el.offsetTop;
   };
@@ -152,7 +171,12 @@ export function LexiconScreen() {
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <div ref={listRef} className="relative h-full overflow-y-auto pb-2">
+        <div
+          ref={listRef}
+          onScroll={query.trim() === '' ? onListScroll : undefined}
+          // rechts Platz für die Buchstabenleiste im schwarzen Rand
+          className={`relative h-full overflow-y-auto pb-2 ${query.trim() === '' ? 'mr-6' : ''}`}
+        >
           {query.trim() === '' ? (
             <div className="rounded-2xl bg-neutral-100 dark:bg-neutral-900">
               {sections.map((sec) => (
@@ -187,7 +211,7 @@ export function LexiconScreen() {
             </ul>
           )}
         </div>
-        {query.trim() === '' && <AlphabetIndex onLetter={jumpTo} />}
+        {query.trim() === '' && <AlphabetIndex available={sectionLetters} active={activeLetter} onLetter={jumpTo} />}
       </div>
     </div>
   );
