@@ -5,14 +5,14 @@ import { INDEX_LETTERS, letterAtPosition } from '../domain/lexicon.ts';
 interface Props {
   /** Buchstaben, zu denen es Wörter gibt (die übrigen werden blasser gezeigt) */
   available: readonly string[];
-  /** aktueller Abschnitt der Liste (beim normalen Scrollen) */
+  /** aktueller Abschnitt der Liste – Ausgangspunkt für die Pfeiltasten (wird nicht farbig hervorgehoben) */
   active: string | undefined;
   /** springt zum Abschnitt dieses Buchstabens */
   onLetter: (letter: string) => void;
 }
 
-/** Lupe ausblenden, so lange nach dem Loslassen (ms) */
-const BUBBLE_HIDE_DELAY_MS = 350;
+/** Tastatur hat kein „Loslassen“: Lupe nach so vielen ms ausblenden */
+const KEYBOARD_BUBBLE_MS = 600;
 
 /**
  * Buchstabenleiste rechts wie in der Kontakte-App: antippen oder darüberziehen springt sofort; der
@@ -47,12 +47,13 @@ export function AlphabetIndex({ available, active, onLetter }: Props) {
     setBubble({ letter, y });
   };
 
+  /** Loslassen: Lupe sofort ausblenden (Exit-Animation ~100 ms), Buchstabe sofort zurück auf normale Größe */
   const release = () => {
     scrubbing.current = false;
     lastLetter.current = null;
-    setScrub(null);
     clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setBubble(null), BUBBLE_HIDE_DELAY_MS);
+    setScrub(null);
+    setBubble(null);
   };
 
   /** Tastatur: Pfeile springen zum vorigen/nächsten Buchstaben, Pos1/Ende zum ersten/letzten */
@@ -69,11 +70,12 @@ export function AlphabetIndex({ available, active, onLetter }: Props) {
     if (span && box) {
       setBubble({ letter, y: span.top + span.height / 2 - box.top });
       clearTimeout(hideTimer.current);
-      hideTimer.current = setTimeout(() => setBubble(null), BUBBLE_HIDE_DELAY_MS * 2);
+      hideTimer.current = setTimeout(() => setBubble(null), KEYBOARD_BUBBLE_MS);
     }
   };
 
-  const shown = scrub?.letter ?? active;
+  /** nur während des Ziehens leicht vergrößert – sonst alle Buchstaben gleich */
+  const scrubbed = scrub?.letter;
 
   return (
     <div
@@ -108,12 +110,9 @@ export function AlphabetIndex({ available, active, onLetter }: Props) {
           <span
             key={l}
             aria-hidden="true"
-            className={`text-[11px] leading-[1.2] font-semibold transition-transform duration-100 ${
-              l === shown
-                ? 'scale-[1.18] text-accent-ink'
-                : available.includes(l)
-                  ? 'text-neutral-500 dark:text-neutral-400'
-                  : 'text-neutral-500/40 dark:text-neutral-400/35'
+            // Übergang nur beim Vergrößern: beim Loslassen springt der Buchstabe sofort zurück
+            className={`text-[11px] leading-[1.2] font-semibold ${l === scrubbed ? 'scale-[1.12] transition-transform duration-75' : ''} ${
+              available.includes(l) ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-500/40 dark:text-neutral-400/35'
             }`}
           >
             {l}
@@ -128,7 +127,11 @@ export function AlphabetIndex({ available, active, onLetter }: Props) {
             aria-live="polite"
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.82 }}
             animate={{ opacity: 1, scale: 1, top: bubble.y - 32 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+            exit={
+              reduceMotion
+                ? { opacity: 0, transition: { duration: 0 } }
+                : { opacity: 0, scale: 0.9, transition: { duration: 0.1, ease: 'easeOut' } }
+            }
             transition={
               reduceMotion
                 ? { duration: 0 }

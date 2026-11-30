@@ -21,6 +21,12 @@ const STATUS_TEXT: Record<LearnStatus, string> = {
   stable: 'gefestigt',
 };
 
+/** Gruppe zusammenhängender Zeilen: halber Radius des Suchfelds (rounded-lg zu rounded-2xl). */
+const GROUP = 'overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900';
+/** Trennlinie über jeder Zeile außer der ersten, eingerückt bis zum Textanfang (pl-4). */
+const rowClass = (i: number) =>
+  i === 0 ? '' : "relative before:absolute before:left-4 before:right-0 before:top-0 before:h-px before:bg-neutral-200 before:content-[''] dark:before:bg-neutral-800";
+
 /** Eine Zeile der Liste: Wort mit Artikel, Übersetzung, ggf. gefundene Form, Rang. */
 function WordRow({
   word,
@@ -47,7 +53,7 @@ function WordRow({
         <span className="text-neutral-600 dark:text-neutral-400"> – {word.de}</span>
         {viaForm && <span className="block text-xs text-neutral-500">„{viaForm}“ ist eine Form davon</span>}
       </span>
-      <span className="shrink-0 text-xs text-neutral-400">#{word.rank}</span>
+      <span className="shrink-0 text-[0.625rem] tabular-nums text-neutral-400 dark:text-neutral-500">#{word.rank}</span>
     </button>
   );
 }
@@ -146,6 +152,18 @@ export function LexiconScreen() {
         <h1 className="text-3xl font-bold tracking-tight">Lexikon</h1>
       </header>
       <div className="relative">
+        <svg
+          viewBox="0 0 24 24"
+          className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-neutral-500"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M16 16l4.5 4.5" />
+        </svg>
         <input
           ref={searchRef}
           type="text"
@@ -160,7 +178,7 @@ export function LexiconScreen() {
             savedScroll.current = 0;
             setQuery(e.target.value);
           }}
-          className="min-h-12 w-full rounded-2xl bg-neutral-100 py-2 pl-4 pr-12 text-base outline-none placeholder:text-neutral-500 focus:ring-2 focus:ring-accent dark:bg-neutral-900"
+          className="min-h-12 w-full rounded-2xl bg-neutral-100 py-2 pl-11 pr-12 text-base outline-none placeholder:text-neutral-500 focus:ring-2 focus:ring-accent dark:bg-neutral-900"
           aria-label="Wort suchen"
         />
         {query !== '' && (
@@ -191,20 +209,21 @@ export function LexiconScreen() {
           className={`relative h-full overflow-y-auto pb-2 ${query.trim() === '' ? 'mr-1' : ''}`}
         >
           {query.trim() === '' ? (
-            <div className="rounded-2xl bg-neutral-100 dark:bg-neutral-900">
+            <div className="flex flex-col">
               {sections.map((sec) => (
                 <section
                   key={sec.letter}
+                  className="pb-3"
                   ref={(el) => {
                     if (el) sectionRefs.current.set(sec.letter, el);
                   }}
                 >
-                  <h2 className="sticky top-0 z-10 bg-neutral-100/95 py-1 pl-4 text-sm font-semibold text-neutral-500 backdrop-blur dark:bg-neutral-900/95">
+                  <h2 className="sticky top-0 z-10 bg-white/95 py-1 pl-4 text-sm font-semibold text-neutral-500 backdrop-blur dark:bg-black/95">
                     {sec.letter}
                   </h2>
-                  <ul className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
-                    {sec.words.map((w) => (
-                      <li key={w.id}>
+                  <ul className={GROUP}>
+                    {sec.words.map((w, i) => (
+                      <li key={w.id} className={rowClass(i)}>
                         <WordRow word={w} onSelect={select} indexBeside />
                       </li>
                     ))}
@@ -215,9 +234,9 @@ export function LexiconScreen() {
           ) : hits.length === 0 ? (
             <p className="px-1 pt-2 text-sm text-neutral-500">Kein Treffer unter den 1.500 häufigsten Wörtern.</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-neutral-200 rounded-2xl bg-neutral-100 dark:divide-neutral-800 dark:bg-neutral-900">
-              {hits.map((h) => (
-                <li key={h.word.id}>
+            <ul className={GROUP}>
+              {hits.map((h, i) => (
+                <li key={h.word.id} className={rowClass(i)}>
                   <WordRow word={h.word} viaForm={h.viaForm} onSelect={select} />
                 </li>
               ))}
