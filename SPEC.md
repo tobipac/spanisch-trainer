@@ -285,3 +285,10 @@ Nutzerentscheidung 29.11.2026, einzige Ausnahme von „kein Backend“.
 - **Texte:** kurz, freundlich, mit Augenzwinkern (angelehnt an Duolingo), zufällig gewählt, ab 2 Tagen Streak oft mit Streak-Länge (`api/_lib/messages.ts`).
 - **Technik:** Vercel-Funktionen `api/push/{subscribe,unsubscribe,status,test,tick}`; Speicher Upstash Redis (REST); `tick` alle 5 min durch cron-job.org (geschützt durch `CRON_SECRET`), verschickt höchstens 60 min nach der Uhrzeit, einmal pro Tag und Art; abbestellte Geräte werden gelöscht.
 - **Datenschutz:** Zum Server gehen nur Push-Adresse des Geräts, Uhrzeiten, Zeitzone, Lerntag des erreichten Tagesziels und Streak-Länge. Wörter und Lernstand bleiben am Gerät.
+
+## 15. Lexikon
+Nutzerwunsch 30.11.2026: eigener Tab zum Nachschlagen, z. B. bei unbekannten Wörtern in Dreaming Spanish.
+- Suche auf Spanisch und Deutsch, ohne Akzente und Groß-/Kleinschreibung; gebeugte Formen aus dem Formenblock (Präsens, 4 Formen, Plural, „Häufig gehört“) führen zum Grundwort, z. B. „tengo“ → *tener*. Höchstens 30 Treffer, beste und häufigste zuerst (`src/domain/lexicon.ts`).
+- Detailansicht wie die Kartenrückseite (mit Audio), dazu Rang und Lernstand (noch nicht gelernt / wird gelernt / gefestigt).
+- Nur lesen: Nachschlagen ändert keine Karten, Bewertungen, Tage, XP oder Streak.
+

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { now as clockNow } from '../app/clock.ts';
 import { logError } from '../app/errorLog.ts';
-import { prefetchClips, speak } from '../audio/speech.ts';
+import { prefetchClips, speak, stopSpeaking } from '../audio/speech.ts';
 import { Flashcard } from '../components/Flashcard.tsx';
 import { WORD_BY_ID } from '../data/words.ts';
 import { db } from '../db/database.ts';
@@ -67,6 +67,9 @@ export function PracticeScreen({ onExit }: Props) {
 
   const current = state ? currentPractice(state) : null;
   const currentWord = current ? WORD_BY_ID.get(current.wordId) : undefined;
+  // Neue Karte: Wiedergabe der vorigen abbrechen.
+  useEffect(() => stopSpeaking, [step]);
+
   useEffect(() => {
     if (currentWord) {
       prefetchClips([currentWord.article ? `${currentWord.article} ${currentWord.es}` : currentWord.es, currentWord.es, currentWord.exampleEs]);

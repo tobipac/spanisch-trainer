@@ -108,6 +108,16 @@ export function prefetchClips(texts: string[]): void {
 
 let playToken = 0;
 
+/**
+ * Laufende und noch ladende Wiedergabe abbrechen – beim Kartenwechsel. Sonst spielte ein Clip, der beim
+ * schnellen Weiterklicken noch lud, erst auf der nächsten Karte (z. B. das spanische Wort der vorigen Karte).
+ */
+export function stopSpeaking(): void {
+  playToken++;
+  audio?.pause();
+  synth()?.cancel();
+}
+
 async function playClip(url: string, rate: number): Promise<void> {
   const el = audioEl();
   if (!el) throw new Error('kein Audio');

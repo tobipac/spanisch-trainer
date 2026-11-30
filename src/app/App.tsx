@@ -5,6 +5,7 @@ import { UpdateToast } from '../components/UpdateToast.tsx';
 import { db } from '../db/database.ts';
 import { loadSettings, saveSettings } from '../db/repository.ts';
 import { HomeScreen } from '../screens/HomeScreen.tsx';
+import { LexiconScreen } from '../screens/LexiconScreen.tsx';
 import { LearnScreen } from '../screens/LearnScreen.tsx';
 import { OnboardingScreen } from '../screens/OnboardingScreen.tsx';
 import { PracticeScreen } from '../screens/PracticeScreen.tsx';
@@ -64,6 +65,7 @@ export function App() {
           <main className="min-h-0 flex-1">
             {tab === 'home' && <HomeScreen onStart={() => setMode('learning')} onPractice={() => setMode('practice')} />}
             {tab === 'progress' && <ProgressScreen />}
+            {tab === 'lexicon' && <LexiconScreen />}
             {tab === 'settings' && <SettingsScreen onShowOnboarding={() => setMode('onboarding')} />}
           </main>
           <TabBar active={tab} onChange={setTab} />

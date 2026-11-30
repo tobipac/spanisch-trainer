@@ -1,4 +1,4 @@
-export type Tab = 'home' | 'progress' | 'settings';
+export type Tab = 'home' | 'progress' | 'lexicon' | 'settings';
 
 interface Props {
   active: Tab;
@@ -8,6 +8,7 @@ interface Props {
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'home', label: 'Heute', icon: 'M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z' },
   { id: 'progress', label: 'Fortschritt', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
+  { id: 'lexicon', label: 'Lexikon', icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5' },
   {
     id: 'settings',
     label: 'Einstellungen',
@@ -18,7 +19,7 @@ const TABS: Array<{ id: Tab; label: string; icon: string }> = [
 /** Untere Navigation. */
 export function TabBar({ active, onChange }: Props) {
   return (
-    <nav className="grid grid-cols-3 border-t border-neutral-200 pt-1 dark:border-neutral-800" aria-label="Hauptnavigation">
+    <nav className="grid grid-cols-4 border-t border-neutral-200 pt-1 dark:border-neutral-800" aria-label="Hauptnavigation">
       {TABS.map((t) => (
         <button
           key={t.id}

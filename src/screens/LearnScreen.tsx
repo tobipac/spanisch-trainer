@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { now as clockNow } from '../app/clock.ts';
 import { logError } from '../app/errorLog.ts';
 import { reportStatus } from '../app/push.ts';
-import { prefetchClips, speak } from '../audio/speech.ts';
+import { prefetchClips, speak, stopSpeaking } from '../audio/speech.ts';
 import { Flashcard } from '../components/Flashcard.tsx';
 import { ProgressBar } from '../components/ProgressBar.tsx';
 import { RatingButtons } from '../components/RatingButtons.tsx';
@@ -87,6 +87,9 @@ export function LearnScreen({ onExit }: Props) {
     (text: string) => settings && speak(text, { rate: settings.speechRate, voiceURI: settings.voiceURI }),
     [settings],
   );
+
+  // Neue Karte: alles abbrechen, was von der vorigen Karte noch spielt oder lädt (muss vor dem Vorlesen laufen).
+  useEffect(() => stopSpeaking, [current]);
 
   // Clips der aktuellen Karte schon laden (Wort mit/ohne Artikel, Beispielsatz), damit das Vorlesen sofort startet.
   useEffect(() => {
