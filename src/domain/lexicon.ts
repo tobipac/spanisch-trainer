@@ -95,3 +95,52 @@ export function learnStatus(wordId: string, cards: readonly CardRecord[]): Learn
   if (!c || c.introducedAt === null) return 'new';
   return isStable(c.fsrs) ? 'stable' : 'learning';
 }
+
+// ---------- Alphabetische Liste (Standardansicht wie die Kontakte-App) ----------
+
+/** Buchstabenleiste: spanisches Alphabet, Ñ zwischen N und O. */
+export const INDEX_LETTERS = [...'ABCDEFGHIJKLMN', 'Ñ', ...'OPQRSTUVWXYZ'] as const;
+
+const collator = new Intl.Collator('es', { sensitivity: 'base' });
+
+/** Anfangsbuchstabe für den Abschnitt: ohne Akzente, aber Ñ bleibt Ñ (eigener Buchstabe im Spanischen). */
+export function sectionLetter(es: string): string {
+  const first = es.trim().normalize('NFC').charAt(0).toUpperCase();
+  if (first === 'Ñ') return 'Ñ';
+  const plain = first.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /^[A-Z]$/.test(plain) ? plain : '#';
+}
+
+export interface LexiconSection {
+  letter: string;
+  words: Word[];
+}
+
+/** Alle Wörter alphabetisch (spanische Sortierung, ohne Artikel), in Abschnitten nach Anfangsbuchstabe. */
+export function alphabetSections(words: readonly Word[]): LexiconSection[] {
+  const sorted = [...words].sort((a, b) => collator.compare(a.es, b.es) || a.rank - b.rank);
+  const sections: LexiconSection[] = [];
+  for (const w of sorted) {
+    const letter = sectionLetter(w.es);
+    const last = sections.at(-1);
+    if (last?.letter === letter) last.words.push(w);
+    else sections.push({ letter, words: [w] });
+  }
+  const order = (l: string) => (l === '#' ? INDEX_LETTERS.length : INDEX_LETTERS.indexOf(l as (typeof INDEX_LETTERS)[number]));
+  return sections.sort((a, b) => order(a.letter) - order(b.letter));
+}
+
+/** Buchstabe der Leiste unter dem Finger (y relativ zur Leiste), begrenzt auf den ersten/letzten. */
+export function letterAtPosition(y: number, height: number, letters: readonly string[] = INDEX_LETTERS): string {
+  const i = Math.floor((y / Math.max(height, 1)) * letters.length);
+  return letters[Math.min(letters.length - 1, Math.max(0, i))]!;
+}
+
+/** Ziel-Abschnitt für einen Buchstaben: der Abschnitt selbst oder der nächste vorhandene danach. */
+export function sectionForLetter(letter: string, available: readonly string[]): string | undefined {
+  const start = INDEX_LETTERS.indexOf(letter as (typeof INDEX_LETTERS)[number]);
+  for (let i = Math.max(0, start); i < INDEX_LETTERS.length; i++) {
+    if (available.includes(INDEX_LETTERS[i]!)) return INDEX_LETTERS[i];
+  }
+  return available.at(-1);
+}

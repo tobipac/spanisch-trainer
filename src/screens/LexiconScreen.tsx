@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { speak, stopSpeaking } from '../audio/speech.ts';
+import { AlphabetIndex } from '../components/AlphabetIndex.tsx';
 import { WordDetails, withArticle } from '../components/WordDetails.tsx';
 import { WORDS } from '../data/words.ts';
 import { db } from '../db/database.ts';
 import { loadSettings } from '../db/repository.ts';
-import { buildLexicon, learnStatus, searchLexicon, type LearnStatus } from '../domain/lexicon.ts';
+import {
+  alphabetSections,
+  buildLexicon,
+  learnStatus,
+  searchLexicon,
+  sectionForLetter,
+  type LearnStatus,
+} from '../domain/lexicon.ts';
 import type { CardRecord, Settings, Word } from '../domain/types.ts';
 
 const STATUS_TEXT: Record<LearnStatus, string> = {
@@ -13,6 +21,24 @@ const STATUS_TEXT: Record<LearnStatus, string> = {
   stable: 'gefestigt',
 };
 
+/** Eine Zeile der Liste: Wort mit Artikel, Übersetzung, ggf. gefundene Form, Rang. */
+function WordRow({ word, viaForm, onSelect }: { word: Word; viaForm?: string; onSelect: (w: Word) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(word)}
+      className="flex min-h-12 w-full items-center justify-between gap-3 py-2.5 pl-4 pr-9 text-left active:bg-neutral-200 dark:active:bg-neutral-800"
+    >
+      <span className="min-w-0">
+        <strong>{withArticle(word)}</strong>
+        <span className="text-neutral-600 dark:text-neutral-400"> – {word.de}</span>
+        {viaForm && <span className="block text-xs text-neutral-500">„{viaForm}“ ist eine Form davon</span>}
+      </span>
+      <span className="shrink-0 text-xs text-neutral-400">#{word.rank}</span>
+    </button>
+  );
+}
+
 /** Lexikon: Wörter nachschlagen. Liest nur – Karten, Bewertungen und Tagesziel bleiben unberührt. */
 export function LexiconScreen() {
   const index = useMemo(() => buildLexicon(WORDS), []);
@@ -20,6 +46,12 @@ export function LexiconScreen() {
   const [selected, setSelected] = useState<Word | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [cards, setCards] = useState<CardRecord[]>([]);
+  const sections = useMemo(() => alphabetSections(WORDS), []);
+  const listRef = useRef<HTMLDivElement>(null);
+  const sectionRefs = useRef(new Map<string, HTMLElement>());
+  /** Scrollstand der Liste, damit „Zurück“ aus der Detailansicht an derselben Stelle landet */
+  const savedScroll = useRef(0);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void loadSettings(db).then(setSettings);
@@ -28,6 +60,21 @@ export function LexiconScreen() {
   }, []);
 
   const hits = useMemo(() => searchLexicon(index, query), [index, query]);
+
+  useLayoutEffect(() => {
+    if (!selected && listRef.current) listRef.current.scrollTop = savedScroll.current;
+  }, [selected, query]);
+
+  const select = (w: Word) => {
+    savedScroll.current = listRef.current?.scrollTop ?? 0;
+    setSelected(w);
+  };
+
+  const jumpTo = (letter: string) => {
+    const target = sectionForLetter(letter, sections.map((x) => x.letter));
+    const el = target ? sectionRefs.current.get(target) : undefined;
+    if (el && listRef.current) listRef.current.scrollTop = el.offsetTop;
+  };
   const say = useCallback(
     (text: string) => settings && speak(text, { rate: settings.speechRate, voiceURI: settings.voiceURI }),
     [settings],
@@ -66,47 +113,81 @@ export function LexiconScreen() {
       <header className="pt-2">
         <h1 className="text-3xl font-bold tracking-tight">Lexikon</h1>
       </header>
-      <input
-        type="search"
-        inputMode="search"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        enterKeyHint="search"
-        placeholder="Spanisch oder Deutsch, z. B. tengo"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        className="min-h-12 rounded-2xl bg-neutral-100 px-4 text-base outline-none placeholder:text-neutral-500 focus:ring-2 focus:ring-accent dark:bg-neutral-900"
-        aria-label="Wort suchen"
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {query.trim() === '' ? (
-          <p className="px-1 pt-2 text-sm text-neutral-500">
-            Alle 1.500 Wörter – auch gebeugte Formen wie „tengo“ oder „buena“ führen zum Grundwort. Nachschlagen ändert
-            nichts an deinem Lernplan.
-          </p>
-        ) : hits.length === 0 ? (
-          <p className="px-1 pt-2 text-sm text-neutral-500">Kein Treffer unter den 1.500 häufigsten Wörtern.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-neutral-200 rounded-2xl bg-neutral-100 dark:divide-neutral-800 dark:bg-neutral-900">
-            {hits.map((h) => (
-              <li key={h.word.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(h.word)}
-                  className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left active:bg-neutral-200 dark:active:bg-neutral-800"
-                >
-                  <span className="min-w-0">
-                    <strong>{withArticle(h.word)}</strong>
-                    <span className="text-neutral-600 dark:text-neutral-400"> – {h.word.de}</span>
-                    {h.viaForm && <span className="block text-xs text-neutral-500">„{h.viaForm}“ ist eine Form davon</span>}
-                  </span>
-                  <span className="shrink-0 text-xs text-neutral-400">#{h.word.rank}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+      <div className="relative">
+        <input
+          ref={searchRef}
+          type="text"
+          inputMode="search"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          placeholder="Spanisch oder Deutsch, z. B. tengo"
+          value={query}
+          onChange={(e) => {
+            savedScroll.current = 0;
+            setQuery(e.target.value);
+          }}
+          className="min-h-12 w-full rounded-2xl bg-neutral-100 py-2 pl-4 pr-12 text-base outline-none placeholder:text-neutral-500 focus:ring-2 focus:ring-accent dark:bg-neutral-900"
+          aria-label="Wort suchen"
+        />
+        {query !== '' && (
+          <button
+            type="button"
+            onClick={() => {
+              savedScroll.current = 0;
+              setQuery('');
+              searchRef.current?.focus();
+            }}
+            aria-label="Suche löschen"
+            className="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-neutral-500 active:bg-neutral-200 dark:active:bg-neutral-800"
+          >
+            <span className="flex size-6 items-center justify-center rounded-full bg-neutral-400 text-white dark:bg-neutral-600">
+              <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </span>
+          </button>
         )}
+      </div>
+
+      <div className="relative min-h-0 flex-1">
+        <div ref={listRef} className="relative h-full overflow-y-auto pb-2">
+          {query.trim() === '' ? (
+            <div className="rounded-2xl bg-neutral-100 dark:bg-neutral-900">
+              {sections.map((sec) => (
+                <section
+                  key={sec.letter}
+                  ref={(el) => {
+                    if (el) sectionRefs.current.set(sec.letter, el);
+                  }}
+                >
+                  <h2 className="sticky top-0 z-10 bg-neutral-100/95 py-1 pl-4 text-sm font-semibold text-neutral-500 backdrop-blur dark:bg-neutral-900/95">
+                    {sec.letter}
+                  </h2>
+                  <ul className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
+                    {sec.words.map((w) => (
+                      <li key={w.id}>
+                        <WordRow word={w} onSelect={select} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          ) : hits.length === 0 ? (
+            <p className="px-1 pt-2 text-sm text-neutral-500">Kein Treffer unter den 1.500 häufigsten Wörtern.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-neutral-200 rounded-2xl bg-neutral-100 dark:divide-neutral-800 dark:bg-neutral-900">
+              {hits.map((h) => (
+                <li key={h.word.id}>
+                  <WordRow word={h.word} viaForm={h.viaForm} onSelect={select} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {query.trim() === '' && <AlphabetIndex onLetter={jumpTo} />}
       </div>
     </div>
   );

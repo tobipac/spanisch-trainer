@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { WORDS } from '../src/data/words.ts';
-import { buildLexicon, fold, learnStatus, searchLexicon } from '../src/domain/lexicon.ts';
+import {
+  alphabetSections,
+  buildLexicon,
+  fold,
+  INDEX_LETTERS,
+  learnStatus,
+  letterAtPosition,
+  searchLexicon,
+  sectionForLetter,
+  sectionLetter,
+} from '../src/domain/lexicon.ts';
 import { at, reviewCard } from './helpers.ts';
 
 const index = buildLexicon(WORDS);
@@ -43,5 +53,30 @@ describe('Lexikon', () => {
     expect(learnStatus('w0001', [])).toBe('new');
     expect(learnStatus('w0001', [reviewCard('w0001', at(2026, 12, 5), { stability: 3 })])).toBe('learning');
     expect(learnStatus('w0001', [reviewCard('w0001', at(2026, 12, 5), { stability: 30 })])).toBe('stable');
+  });
+});
+
+describe('Alphabetische Liste', () => {
+  const sections = alphabetSections(WORDS);
+  const letters = sections.map((s) => s.letter);
+
+  it('alle Wörter in Abschnitten, spanisch sortiert, Ñ nach N', () => {
+    expect(sections.reduce((n, s) => n + s.words.length, 0)).toBe(WORDS.length);
+    expect(letters[0]).toBe('A');
+    if (letters.includes('Ñ')) expect(letters.indexOf('Ñ')).toBe(letters.indexOf('N') + 1);
+    const a = sections.find((s) => s.letter === 'A')!.words.map((w) => w.es);
+    expect(a.indexOf('a')).toBeLessThan(a.indexOf('año'));
+    expect(sectionLetter('último')).toBe('U');
+    expect(sectionLetter('ñoño')).toBe('Ñ');
+  });
+
+  it('Buchstabe unter dem Finger und Sprung zum nächsten vorhandenen Abschnitt', () => {
+    expect(letterAtPosition(0, 270)).toBe('A');
+    expect(letterAtPosition(269, 270)).toBe('Z');
+    expect(letterAtPosition(-50, 270)).toBe('A');
+    expect(letterAtPosition(999, 270)).toBe('Z');
+    expect(sectionForLetter('B', ['A', 'C'])).toBe('C');
+    expect(sectionForLetter('Z', ['A', 'C'])).toBe('C');
+    expect(INDEX_LETTERS.indexOf('Ñ')).toBe(INDEX_LETTERS.indexOf('N') + 1);
   });
 });
