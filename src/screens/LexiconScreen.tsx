@@ -22,12 +22,25 @@ const STATUS_TEXT: Record<LearnStatus, string> = {
 };
 
 /** Eine Zeile der Liste: Wort mit Artikel, Übersetzung, ggf. gefundene Form, Rang. */
-function WordRow({ word, viaForm, onSelect }: { word: Word; viaForm?: string; onSelect: (w: Word) => void }) {
+function WordRow({
+  word,
+  viaForm,
+  onSelect,
+  indexBeside = false,
+}: {
+  word: Word;
+  viaForm?: string;
+  onSelect: (w: Word) => void;
+  /** Buchstabenleiste daneben: Rangzahl etwas einrücken, damit sie nicht unter dem Tippbereich liegt */
+  indexBeside?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={() => onSelect(word)}
-      className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left active:bg-neutral-200 dark:active:bg-neutral-800"
+      className={`flex min-h-12 w-full items-center justify-between gap-3 py-2.5 pl-4 text-left active:bg-neutral-200 dark:active:bg-neutral-800 ${
+        indexBeside ? 'pr-7' : 'pr-4'
+      }`}
     >
       <span className="min-w-0">
         <strong>{withArticle(word)}</strong>
@@ -174,8 +187,8 @@ export function LexiconScreen() {
         <div
           ref={listRef}
           onScroll={query.trim() === '' ? onListScroll : undefined}
-          // rechts Platz für die Buchstabenleiste im schwarzen Rand
-          className={`relative h-full overflow-y-auto pb-2 ${query.trim() === '' ? 'mr-6' : ''}`}
+          // Leiste sitzt im Seitenrand; die Liste gibt nur einen schmalen Rand ab
+          className={`relative h-full overflow-y-auto pb-2 ${query.trim() === '' ? 'mr-1' : ''}`}
         >
           {query.trim() === '' ? (
             <div className="rounded-2xl bg-neutral-100 dark:bg-neutral-900">
@@ -192,7 +205,7 @@ export function LexiconScreen() {
                   <ul className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
                     {sec.words.map((w) => (
                       <li key={w.id}>
-                        <WordRow word={w} onSelect={select} />
+                        <WordRow word={w} onSelect={select} indexBeside />
                       </li>
                     ))}
                   </ul>

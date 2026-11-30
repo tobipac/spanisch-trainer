@@ -82,8 +82,10 @@ export function AlphabetIndex({ available, active, onLetter }: Props) {
       aria-label="Zum Buchstaben springen"
       tabIndex={0}
       onKeyDown={onKeyDown}
-      // Tippbereich (44 px) reicht über die sichtbare Leiste hinaus in den Seitenrand
-      className="absolute inset-y-0 -right-3 z-20 flex w-11 touch-none select-none items-center justify-end outline-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
+      // Rechts bis an den Bildschirmrand: um den Seitenrand der App (max(Safe Area, 1rem)) nach außen
+      // versetzt, nur die Safe Area bleibt frei. Der unsichtbare Tippbereich (3rem) wächst nach links.
+      style={{ right: 'calc(env(safe-area-inset-right) - max(env(safe-area-inset-right), 1rem))' }}
+      className="absolute inset-y-0 z-20 flex w-12 touch-none select-none items-center justify-end outline-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -98,8 +100,8 @@ export function AlphabetIndex({ available, active, onLetter }: Props) {
     >
       <div
         ref={column}
-        className={`mr-3 flex w-5 flex-col items-center rounded-full py-1.5 transition-colors duration-150 ${
-          scrub ? 'bg-neutral-500/20' : 'bg-transparent'
+        className={`mr-0.5 flex w-4 flex-col items-center rounded-full py-1 transition-colors duration-150 ${
+          scrub ? 'bg-neutral-500/15' : 'bg-transparent'
         }`}
       >
         {INDEX_LETTERS.map((l) => (
