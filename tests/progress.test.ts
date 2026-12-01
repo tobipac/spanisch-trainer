@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BAND_COVERAGE, MAX_COVERAGE } from '../src/config/coverage.ts';
 import { BADGE_THRESHOLD, BANDS } from '../src/config/progress.ts';
-import { bandStats, coverage, dueForecast, reviewHistory, stableWordCount, type WordShare } from '../src/domain/progress.ts';
+import { bandStats, coverage, dueForecast, goalForecast, reviewHistory, stableWordCount, type WordShare } from '../src/domain/progress.ts';
 import type { DayRecord } from '../src/domain/types.ts';
 import { parseRanking } from '../scripts/lib/word-checks.ts';
 import { at, learningCard, queuedReverse, reviewCard } from './helpers.ts';
@@ -82,5 +82,32 @@ describe('Verlauf und Vorschau', () => {
       queuedReverse('g', at(2026, 10, 9)),
     ];
     expect(dueForecast(cards, '2026-10-10', 3).map((d) => d.value)).toEqual([3, 1, 1]);
+  });
+});
+
+describe('Prognose: Ziel erreicht', () => {
+  const opts = { windowDays: 14, minDays: 3, stableAfterDays: 45 };
+  /** Spanisch → Deutsch-Karte, eingeführt am Lerntag (12 Uhr) */
+  const introducedOn = (id: string, y: number, m: number, d: number) => ({ ...reviewCard(id, at(2026, 12, 30)), introducedAt: at(y, m, d, 12).getTime() });
+  const wordsOn = (n: number, y: number, m: number, d: number, prefix: string) =>
+    Array.from({ length: n }, (_, i) => introducedOn(`${prefix}${i}`, y, m, d));
+
+  it('rechnet mit neuen Wörtern pro Tag der letzten 14 Tage, Tage ohne Lernen zählen mit', () => {
+    // 17.–30.11. = 14 Tage, an 7 davon je 12 Wörter → 6 pro Tag; 84 eingeführt, 16 offen → 3 Tage
+    const cards = [0, 2, 4, 6, 8, 10, 12].flatMap((d) => wordsOn(12, 2026, 11, 17 + d, `d${d}-`));
+    const f = goalForecast(cards, 100, '2026-11-30', opts);
+    expect(f.status).toBe('forecast');
+    expect(f.introduced).toBe(84);
+    expect(f.ratePerDay).toBe(6);
+    expect(f.allIntroducedDay).toBe('2026-12-03');
+    expect(f.allStableDay).toBe('2027-01-17');
+  });
+
+  it('noch zu früh oder kein Tempo: keine Prognose; alles eingeführt: heute', () => {
+    expect(goalForecast(wordsOn(12, 2026, 11, 30, 'a'), 100, '2026-11-30', opts)).toMatchObject({ status: 'too-early', allIntroducedDay: null });
+    expect(goalForecast([], 100, '2026-11-30', opts).status).toBe('too-early');
+    const old = wordsOn(10, 2026, 10, 1, 'o'); // lange her, zuletzt nichts gelernt
+    expect(goalForecast(old, 100, '2026-11-30', opts)).toMatchObject({ status: 'stalled', ratePerDay: 0, allIntroducedDay: null });
+    expect(goalForecast(wordsOn(5, 2026, 11, 1, 'x'), 5, '2026-11-30', opts)).toMatchObject({ status: 'done', allIntroducedDay: '2026-11-30' });
   });
 });

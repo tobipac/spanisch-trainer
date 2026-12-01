@@ -4,7 +4,15 @@ import { now } from '../app/clock.ts';
 import { BarChart } from '../components/BarChart.tsx';
 import { ProblemIcon } from '../components/ProblemIcon.tsx';
 import { MAX_COVERAGE } from '../config/coverage.ts';
-import { BADGE_THRESHOLD, BANDS, FORECAST_DAYS, HISTORY_DAYS } from '../config/progress.ts';
+import {
+  BADGE_THRESHOLD,
+  BANDS,
+  FORECAST_DAYS,
+  GOAL_MIN_DAYS,
+  GOAL_RATE_WINDOW_DAYS,
+  HISTORY_DAYS,
+  STABLE_AFTER_DAYS,
+} from '../config/progress.ts';
 import { WORD_BY_ID, WORDS } from '../data/words.ts';
 import { db } from '../db/database.ts';
 import { problemCards, wordIdOfCard } from '../domain/difficulty.ts';
@@ -13,6 +21,8 @@ import {
   bandStats,
   coverage,
   dueForecast,
+  goalForecast,
+  type GoalForecast,
   reviewHistory,
   type BandStat,
   type DayValue,
@@ -23,6 +33,7 @@ interface ProgressState {
   coverage: number;
   history: DayValue[];
   forecast: DayValue[];
+  goal: GoalForecast;
   problems: Array<{ cardId: string; again: number }>;
 }
 
@@ -31,6 +42,47 @@ const date = (day: string) => dayStart(day);
 const short = (day: string) => `${date(day).getDate()}.${date(day).getMonth() + 1}.`;
 const long = (day: string) => `${WD[date(day).getDay()]} ${short(day)}`;
 const fmt = (n: number) => n.toLocaleString('de-DE');
+const fullDate = (day: string) => date(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Prognose: wann alle Wörter kennengelernt bzw. gefestigt sind, beim aktuellen Lerntempo. */
+function GoalCard({ goal }: { goal: GoalForecast }) {
+  const rate = goal.ratePerDay.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  const stableNote = `Gefestigt: Annahme etwa ${STABLE_AFTER_DAYS} Tage nach dem Kennenlernen.`;
+  return (
+    <section aria-labelledby="goal">
+      <h2 id="goal" className="mb-2 font-semibold">
+        Ziel
+      </h2>
+      <div className="flex flex-col gap-2 rounded-2xl bg-neutral-100 p-4 dark:bg-neutral-900">
+        {goal.allIntroducedDay && goal.allStableDay ? (
+          <>
+            <div className="flex items-baseline justify-between gap-3">
+              <span>Alle {fmt(goal.total)} Wörter kennengelernt</span>
+              <strong className="shrink-0 text-right">
+                {goal.status === 'done' ? 'geschafft ✓' : `ca. ${fullDate(goal.allIntroducedDay)}`}
+              </strong>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <span>Alle gefestigt</span>
+              <strong className="shrink-0 text-right">ca. {fullDate(goal.allStableDay)}</strong>
+            </div>
+            <p className="text-xs text-neutral-500">
+              {goal.status === 'done'
+                ? stableNote
+                : `Noch ${fmt(goal.total - goal.introduced)} Wörter bei ca. ${rate} neuen Wörtern pro Tag (Schnitt der letzten ${GOAL_RATE_WINDOW_DAYS} Tage, Tage ohne Lernen zählen mit). ${stableNote}`}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            {goal.status === 'stalled'
+              ? `In den letzten ${GOAL_RATE_WINDOW_DAYS} Tagen kamen keine neuen Wörter dazu – lerne weiter, dann siehst du hier wieder, wann du dein Ziel erreichst.`
+              : 'Nach ein paar Lerntagen siehst du hier, wann du dein Ziel voraussichtlich erreichst.'}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
 
 async function loadProgress(): Promise<ProgressState> {
   const today = learningDayOf(now());
@@ -40,6 +92,11 @@ async function loadProgress(): Promise<ProgressState> {
     coverage: coverage(cards, WORDS),
     history: reviewHistory(days, today, HISTORY_DAYS),
     forecast: dueForecast(cards, today, FORECAST_DAYS),
+    goal: goalForecast(cards, WORDS.length, today, {
+      windowDays: GOAL_RATE_WINDOW_DAYS,
+      minDays: GOAL_MIN_DAYS,
+      stableAfterDays: STABLE_AFTER_DAYS,
+    }),
     problems: problemCards(logs).filter((p) => WORD_BY_ID.has(wordIdOfCard(p.cardId))),
   };
 }
@@ -121,6 +178,8 @@ export function ProgressScreen() {
           Spanisch → Deutsch-Stabilität ab 21 Tagen.
         </p>
       </section>
+
+      <GoalCard goal={state.goal} />
 
       <section aria-labelledby="bands">
         <h2 id="bands" className="mb-2 font-semibold">

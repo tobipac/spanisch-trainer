@@ -293,3 +293,9 @@ Nutzerwunsch 30.11.2026: eigener Tab zum Nachschlagen, z. B. bei unbekannten Wö
 - Standardansicht (leere Suche): alle Wörter alphabetisch (spanische Sortierung, ohne Artikel) in Abschnitten nach Anfangsbuchstabe, Ñ nach N; rechts direkt am Bildschirmrand (nur Safe Area frei) Buchstabenleiste A–Z wie in der Kontakte-App, schmal sichtbar, Tippbereich nach links erweitert – antippen, darüberziehen oder Pfeiltasten springen sofort; alle vorhandenen Buchstaben gleich neutral, nur beim Ziehen der Buchstabe unter dem Finger leicht vergrößert (zurück beim Loslassen), Buchstaben ohne Wörter blasser, Tippbereich breiter als die Leiste; beim Tippen/Ziehen dezente Hinterlegung und eine runde Lupe mit dem Buchstaben links neben dem Finger (Milchglas, Federeinblendung, beim Loslassen sofort in ~100 ms ausgeblendet, respektiert „Bewegung reduzieren“). Liste: je Buchstabe eine leicht abgerundete Gruppe mit eingerückten Trennlinien; Suchfeld mit Lupe. Keine Vibration (Nutzerentscheidung). „Zurück“ aus der Detailansicht behält die Position. X im Suchfeld leert die Suche.
 - Nur lesen: Nachschlagen ändert keine Karten, Bewertungen, Tage, XP oder Streak.
 
+## 16. Ziel-Prognose (Fortschritt)
+Nutzerwunsch 01.12.2026: Auf der Fortschritt-Seite steht unter der Abdeckung, wann das Ziel beim aktuellen Lerntempo voraussichtlich erreicht ist.
+- **Alle 1.500 Wörter kennengelernt:** restliche Wörter ÷ neue Wörter pro Tag im Schnitt der letzten 14 Lerntage (Tage ohne Lernen zählen mit; bei kürzerer Lernzeit ab dem ersten Wort). Erst ab 3 Lerntagen.
+- **Alle gefestigt:** kennengelernt + 45 Tage (Annahme, `STABLE_AFTER_DAYS` in `src/config/progress.ts`, später an echte Daten anpassbar).
+- Ohne neue Wörter in den letzten 14 Tagen: Hinweis statt Datum. Logik `goalForecast` in `src/domain/progress.ts`, getestet.
+
