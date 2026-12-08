@@ -1,6 +1,6 @@
 // Erinnerungen per Web Push: Anmelden, Uhrzeiten ändern, Tagesziel melden, Test, Abmelden.
 // Zum Server gehen nur: Push-Adresse des Geräts, Uhrzeiten, Zeitzone, Lerntag des Tagesziels, Streak.
-import { PUSH_API, VAPID_PUBLIC_KEY } from '../config/reminders.ts';
+import { PUSH_API, PUSH_RESYNC_HOURS, VAPID_PUBLIC_KEY } from '../config/reminders.ts';
 import { isStandalone } from './platform.ts';
 
 export type PushAvailability = 'ok' | 'not-installed' | 'unsupported' | 'not-configured' | 'denied';
@@ -41,64 +41,112 @@ export interface ReminderTimes {
   evening: string | null;
 }
 
+export interface ReminderStatus {
+  goalDay?: string;
+  streak?: number;
+}
+
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// --- Abgleich mit dem Server ---
+// iOS verliert die Push-Anmeldung einer installierten App immer wieder (Neustart, iOS-Update, lange
+// nicht geöffnet …): pushManager.getSubscription() liefert dann null, und der Server schickt an eine
+// tote Adresse. Deshalb meldet die App sich bei jedem Öffnen still neu an, sobald die Anmeldung fehlt,
+// sich die Push-Adresse oder der Stand geändert hat oder der letzte Abgleich zu lange her ist.
+
+const SYNC_KEY = 'push-sync';
+
+export interface SyncRecord {
+  endpoint: string;
+  /** Uhrzeiten, Zeitzone, Tagesziel und Streak beim letzten Abgleich */
+  key: string;
+  at: number;
+}
+
+export const statusKey = (s: ReminderStatus) => `${s.goalDay ?? '-'}|${s.streak ?? '-'}`;
+export const syncKey = (times: ReminderTimes, status: ReminderStatus, tz: string) =>
+  `${times.morning ?? '-'}|${times.evening ?? '-'}|${tz}|${statusKey(status)}`;
+
+/** Muss die Anmeldung (wieder) an den Server? Rein, getestet. */
+export function needsSync(last: SyncRecord | null, endpoint: string, key: string, nowMs: number): boolean {
+  return !last || last.endpoint !== endpoint || last.key !== key || nowMs - last.at >= PUSH_RESYNC_HOURS * 3_600_000;
+}
+
+function readSync(): SyncRecord | null {
+  try {
+    const raw = localStorage.getItem(SYNC_KEY);
+    return raw ? (JSON.parse(raw) as SyncRecord) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSync(rec: SyncRecord | null): void {
+  try {
+    if (rec) localStorage.setItem(SYNC_KEY, JSON.stringify(rec));
+    else localStorage.removeItem(SYNC_KEY);
+  } catch {
+    // kein localStorage: dann eben beim nächsten Öffnen erneut abgleichen
+  }
+}
+
+/** Anmeldung holen; fehlt sie (iOS hat sie verworfen), neu anlegen – Erlaubnis muss schon erteilt sein. */
+async function ensureSubscription(): Promise<PushSubscription> {
+  const reg = await navigator.serviceWorker.ready;
+  return (
+    (await reg.pushManager.getSubscription()) ??
+    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) }))
+  );
+}
+
+async function register(times: ReminderTimes, status: ReminderStatus, force: boolean): Promise<void> {
+  const sub = await ensureSubscription();
+  const tz = timeZone();
+  const key = syncKey(times, status, tz);
+  const last = readSync();
+  if (!force && !needsSync(last, sub.endpoint, key, Date.now())) return;
+  // Alte, von iOS verworfene Adresse dem Server melden, damit sie dort nicht liegen bleibt.
+  const previousEndpoint = last && last.endpoint !== sub.endpoint ? last.endpoint : undefined;
+  await post(PUSH_API.subscribe, { subscription: sub.toJSON(), ...times, timeZone: tz, ...status, previousEndpoint });
+  writeSync({ endpoint: sub.endpoint, key, at: Date.now() });
+}
 
 /**
  * Erinnerungen einschalten oder Uhrzeiten übernehmen. Muss beim ersten Mal direkt aus einem Tap
  * aufgerufen werden (iOS fragt die Erlaubnis nur dann).
  */
-export async function enableReminders(times: ReminderTimes, status: { goalDay?: string; streak?: number } = {}): Promise<void> {
+export async function enableReminders(times: ReminderTimes, status: ReminderStatus = {}): Promise<void> {
   if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') {
     throw new Error('Benachrichtigungen sind nicht erlaubt.');
   }
-  const reg = await navigator.serviceWorker.ready;
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) }));
-  await post(PUSH_API.subscribe, { subscription: sub.toJSON(), ...times, timeZone: timeZone(), ...status });
-  rememberReported(statusKey(status));
+  await register(times, status, true);
+}
+
+/**
+ * Beim Öffnen der App (Erinnerungen an): Anmeldung prüfen, bei Bedarf still erneuern, Tagesziel und
+ * Streak melden. Fehler still – beim nächsten Öffnen erneut.
+ */
+export async function syncReminders(times: ReminderTimes, status: ReminderStatus): Promise<void> {
+  try {
+    if (pushAvailability() !== 'ok' || Notification.permission !== 'granted') return;
+    await register(times, status, false);
+  } catch {
+    // offline, iOS verweigert die Anmeldung ohne Tap o. ä.: der Test-Button meldet dann neu an
+  }
 }
 
 export async function disableReminders(): Promise<void> {
+  writeSync(null);
   const sub = await currentSubscription();
   if (!sub) return;
   await post(PUSH_API.unsubscribe, { endpoint: sub.endpoint }).catch(() => undefined);
   await sub.unsubscribe();
 }
 
-export async function sendTestReminder(): Promise<void> {
+/** Test aus den Einstellungen (ein Tap): Anmeldung dabei erneuern, falls iOS sie verworfen hat. */
+export async function sendTestReminder(times: ReminderTimes, status: ReminderStatus): Promise<void> {
+  await enableReminders(times, status);
   const sub = await currentSubscription();
   if (!sub) throw new Error('Dieses Gerät ist nicht angemeldet.');
   await post(PUSH_API.test, { endpoint: sub.endpoint });
-}
-
-// --- Tagesziel und Streak melden (nur wenn sich etwas geändert hat) ---
-
-const REPORTED_KEY = 'push-status-reported';
-export const statusKey = (s: { goalDay?: string; streak?: number }) => `${s.goalDay ?? '-'}|${s.streak ?? '-'}`;
-
-function rememberReported(key: string): void {
-  try {
-    localStorage.setItem(REPORTED_KEY, key);
-  } catch {
-    // kein localStorage: dann eben beim nächsten Mal erneut melden
-  }
-}
-
-/** Meldet Tagesziel-Lerntag und Streak, wenn Erinnerungen an sind und sich der Stand geändert hat. Fehler still. */
-export async function reportStatus(status: { goalDay?: string; streak: number }): Promise<void> {
-  const key = statusKey(status);
-  try {
-    if (localStorage.getItem(REPORTED_KEY) === key) return;
-  } catch {
-    // weiter
-  }
-  try {
-    const sub = await currentSubscription();
-    if (!sub) return;
-    await post(PUSH_API.status, { endpoint: sub.endpoint, ...status });
-    rememberReported(key);
-  } catch {
-    // offline o. ä.: beim nächsten Öffnen erneut
-  }
 }

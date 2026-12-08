@@ -27,6 +27,17 @@ body,
   }
 }
 
+/* Querformat auf dem Telefon: Hinweis „ins Hochformat drehen“ statt der App (src/components/RotateHint.tsx).
+   Nur bei Touch und geringer Höhe, damit Desktop-Browser und Tablets nicht betroffen sind. */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .rotate-hint {
+    display: flex;
+  }
+}
+
 /* Scrollbalken überall ausblenden, Scrollen bleibt möglich (Nutzerwunsch). */
 * {
   scrollbar-width: none;

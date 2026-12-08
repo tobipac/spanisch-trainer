@@ -2,7 +2,7 @@ import { AnimatePresence } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { now as clockNow } from '../app/clock.ts';
 import { logError } from '../app/errorLog.ts';
-import { reportStatus } from '../app/push.ts';
+import { syncReminders } from '../app/push.ts';
 import { prefetchClips, speak, stopSpeaking } from '../audio/speech.ts';
 import { Flashcard } from '../components/Flashcard.tsx';
 import { ProgressBar } from '../components/ProgressBar.tsx';
@@ -73,7 +73,9 @@ export function LearnScreen({ onExit }: Props) {
       const streak = computeStreak(await db.days.toArray(), d.day).streak;
       setStreak(streak);
       // Erinnerungs-Server: Tagesziel erreicht → keine Abend-Erinnerung (still, nur wenn Erinnerungen an)
-      if (s.remindersEnabled && d.goalReached) void reportStatus({ goalDay: d.day, streak });
+      if (s.remindersEnabled && d.goalReached) {
+        void syncReminders({ morning: s.reminderMorning || null, evening: s.reminderEvening || null }, { goalDay: d.day, streak });
+      }
     }
   }, []);
 
@@ -116,8 +118,8 @@ export function LearnScreen({ onExit }: Props) {
   }, [current]);
 
   const handleRate = useCallback(
-    async (rating: Rating, knownAtIntro = false) => {
-      if (!current || busy || (!revealed && !knownAtIntro)) return;
+    async (rating: Rating) => {
+      if (!current || busy || !revealed) return;
       if (!isRatingAllowed(session.current, current.card.id, rating)) return; // Button zeigt den Hinweis
       setBusy(true);
       try {
@@ -127,7 +129,6 @@ export function LearnScreen({ onExit }: Props) {
           rating,
           words: WORD_REFS,
           session: session.current,
-          knownAtIntro,
         });
         session.current = result.session;
         setLast({ token, card: current, xp: result.xpGained });
@@ -236,16 +237,6 @@ export function LearnScreen({ onExit }: Props) {
       </div>
 
       <footer className="mb-8 flex min-h-16 flex-col gap-2">
-        {current?.kind === 'new' && (
-          <button
-            type="button"
-            onClick={() => void handleRate(4, true)}
-            disabled={busy}
-            className="min-h-11 self-center rounded-xl px-4 text-sm font-semibold text-neutral-600 active:bg-neutral-100 dark:text-neutral-300 dark:active:bg-neutral-800"
-          >
-            Kenne ich schon
-          </button>
-        )}
         {revealed ? (
           <RatingButtons
             intervals={intervals}

@@ -12,5 +12,11 @@ export const PUSH_API = {
   test: '/api/push/test',
 } as const;
 
+/**
+ * Spätestens nach so vielen Stunden meldet die App ihre Push-Anmeldung erneut an den Server
+ * (falls der Server sie verworfen hat oder iOS die Adresse still gewechselt hat).
+ */
+export const PUSH_RESYNC_HOURS = 12;
+
 /** Öffentlicher VAPID-Schlüssel, beim Build aus der Vercel-Umgebungsvariable VITE_VAPID_PUBLIC_KEY. */
 export const VAPID_PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '';

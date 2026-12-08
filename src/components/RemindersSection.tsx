@@ -98,7 +98,7 @@ export function RemindersSection({ settings, update, status }: Props) {
       </div>
 
       {settings.remindersEnabled && (
-        <button type="button" className={btnSecondary} disabled={busy} onClick={() => void run(sendTestReminder, 'Test-Erinnerung verschickt.')}>
+        <button type="button" className={btnSecondary} disabled={busy} onClick={() => void run(async () => sendTestReminder(times(), await status()), 'Test-Erinnerung verschickt.')}>
           Test-Erinnerung senden
         </button>
       )}

@@ -6,6 +6,7 @@ import { requestPersistentStorage } from './app/platform.ts';
 import { initServiceWorker } from './app/update.ts';
 import { trackViewportHeight } from './app/viewport.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { RotateHint } from './components/RotateHint.tsx';
 import './index.css';
 
 installGlobalErrorLogging();
@@ -22,5 +23,6 @@ createRoot(root).render(
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
+    <RotateHint />
   </StrictMode>,
 );

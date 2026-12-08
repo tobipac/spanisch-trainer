@@ -1,5 +1,6 @@
 // POST /api/push/subscribe – Gerät für Erinnerungen anmelden oder Uhrzeiten ändern.
-// Body: { subscription, morning: "07:15" | null, evening: "20:00" | null, timeZone, goalDay?, streak? }
+// Body: { subscription, morning: "07:15" | null, evening: "20:00" | null, timeZone, goalDay?, streak?, previousEndpoint? }
+// previousEndpoint: alte Push-Adresse dieses Geräts (iOS hat sie verworfen) → wird hier gelöscht.
 import { MAX_SUBSCRIPTIONS } from '../_lib/config.js';
 import { json, readBody, readDay, readStreak, readSubscription, readTime, readTimeZone } from '../_lib/http.js';
 import { redisStore, subscriptionId } from '../_lib/store.js';
@@ -13,6 +14,9 @@ export async function POST(request: Request): Promise<Response> {
 
   const store = redisStore();
   const id = subscriptionId(subscription.endpoint);
+  if (typeof body.previousEndpoint === 'string' && body.previousEndpoint !== subscription.endpoint) {
+    await store.remove(subscriptionId(body.previousEndpoint));
+  }
   const existing = await store.get(id);
   if (!existing && (await store.count()) >= MAX_SUBSCRIPTIONS) return json({ error: 'zu viele Geräte angemeldet' }, 409);
 
