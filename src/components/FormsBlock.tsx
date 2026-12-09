@@ -68,11 +68,12 @@ export function FormsBlock({ word, sentenceForm, onSpeak }: Props) {
           {heard}
           <div className="flex flex-col gap-2.5">
             <SectionTitle>Präsens</SectionTitle>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+            {/* Person über der Form: lange Formen (desaparecemos) passen so auch auf 375 px in eine Spalte. */}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
               {PRESENT_ORDER.map((i) => (
-                <div key={i} className="flex min-h-[26px] items-baseline gap-2.5">
-                  <span className="w-[74px] shrink-0 text-[13px] text-neutral-500 dark:text-neutral-400">{PRESENT_PERSONS[i]}</span>
-                  <span className={`text-[17px] font-bold ${irregular.has(i) ? 'text-accent-ink' : ''}`}>{f.present![i]}</span>
+                <div key={i} className="flex min-w-0 flex-col">
+                  <span className="text-[12px] leading-tight text-neutral-500 dark:text-neutral-400">{PRESENT_PERSONS[i]}</span>
+                  <span className={`text-[17px] font-bold leading-snug ${irregular.has(i) ? 'text-accent-ink' : ''}`}>{f.present![i]}</span>
                 </div>
               ))}
             </div>
