@@ -13,10 +13,20 @@ interface Props {
   onSpeak: (text: string) => void;
   /** Problemkarte (≥ 8 × „Nochmal“): kleines Symbol auf der Rückseite */
   problem?: boolean;
+  /** erstes Mal gezeigt (neues Wort): kleines Etikett „Neues Wort“ oben auf beiden Seiten */
+  isNew?: boolean;
+}
+
+function NewBadge({ className = '' }: { className?: string }) {
+  return (
+    <span className={`pointer-events-none rounded-full bg-accent-ink/15 px-2.5 py-0.5 text-xs font-semibold text-accent-ink ${className}`}>
+      Neues Wort
+    </span>
+  );
 }
 
 /** Lernkarte: Tippen dreht um, nach dem Aufdecken Wischen links = Nochmal, rechts = Gut. */
-export function Flashcard({ word, direction, revealed, onReveal, onSwipe, onSpeak, problem = false }: Props) {
+export function Flashcard({ word, direction, revealed, onReveal, onSwipe, onSpeak, problem = false, isNew = false }: Props) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-200, 200], [-8, 8]);
   const againOpacity = useTransform(x, [-SWIPE_THRESHOLD_PX, -20], [1, 0]);
@@ -66,6 +76,7 @@ export function Flashcard({ word, direction, revealed, onReveal, onSwipe, onSpea
       >
         {/* Vorderseite */}
         <div className="absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-neutral-200 bg-white p-6 text-center shadow-sm [backface-visibility:hidden] dark:border-neutral-800 dark:bg-neutral-900">
+          {isNew && <NewBadge className="absolute left-1/2 top-4 -translate-x-1/2" />}
           {front}
           <p className="absolute bottom-5 text-sm text-neutral-400">Tippen zum Aufdecken</p>
         </div>
@@ -73,6 +84,11 @@ export function Flashcard({ word, direction, revealed, onReveal, onSwipe, onSpea
         {/* Rückseite: Inhalt wie im Lexikon (WordDetails); vertikal zentriert (my-auto), scrollt bei Überlänge */}
         <div className="absolute inset-0 flex flex-col overflow-y-auto rounded-3xl border border-neutral-200 bg-white px-[22px] py-6 [backface-visibility:hidden] [transform:rotateY(180deg)] dark:border-neutral-800 dark:bg-neutral-900">
           <div className="my-auto">
+            {isNew && (
+              <div className="mb-3 flex justify-center">
+                <NewBadge />
+              </div>
+            )}
             <WordDetails word={word} onSpeak={onSpeak} problem={problem} />
           </div>
         </div>

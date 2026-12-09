@@ -228,6 +228,7 @@ export function LearnScreen({ onExit }: Props) {
               onSwipe={(r) => void handleRate(r)}
               onSpeak={say}
               problem={problem}
+              isNew={current.kind === 'new'}
             />
           )}
         </AnimatePresence>
