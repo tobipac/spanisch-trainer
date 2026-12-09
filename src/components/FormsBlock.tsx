@@ -37,11 +37,14 @@ export function FormsBlock({ word, sentenceForm, onSpeak }: Props) {
   if (!f) return null;
   const lower = sentenceForm?.toLowerCase();
 
-  const heard = f.heard && f.heard.length > 0 && (word.pos === 'verb' || word.pos === 'adj') && (
+  // Das Stichwort selbst (meist der Infinitiv) steht schon oben mit Lautsprecher – hier nicht doppelt,
+  // so passt „Häufig gehört“ meist in eine Zeile und die Rückseite auf einen Bildschirm.
+  const heardForms = (f.heard ?? []).filter((h) => h !== word.es);
+  const heard = heardForms.length > 0 && (word.pos === 'verb' || word.pos === 'adj') && (
     <div className="flex flex-col gap-2.5">
       <SectionTitle>Häufig gehört</SectionTitle>
       <div className="flex flex-wrap gap-2">
-        {f.heard.map((form) => (
+        {heardForms.map((form) => (
           <button
             key={form}
             type="button"
